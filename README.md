@@ -1,5 +1,5 @@
 # Baptism invitation
 
-Preview of the single-page invitation for Matthias's baptism.
+Single-page invitation for Matthias's baptism, with RSVP replies stored for the family.
 
-The invitation is the home page. The RSVP form is visible, and Submit shows that RSVP opens soon. This preview stores no replies.
+The invitation is the home page. The guest list is password-protected and is not linked from the invitation.
