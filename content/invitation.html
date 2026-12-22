@@ -562,54 +562,17 @@
   },{rootMargin:'-45% 0px -50% 0px'});
   secs.forEach(s=>io.observe(s));
 
-  /* ---------- RSVP form (saves the reply, then shows the thank-you state) ---------- */
+  /* ---------- RSVP form (preview: show that replies open soon, store nothing) ---------- */
   const form=document.getElementById('rsvpForm');
   const rsvpStatus=document.getElementById('rsvpStatus');
-  let rsvpSending=false;
   form.addEventListener('submit',e=>{
     e.preventDefault();
-    if(rsvpSending) return;
-    const name=document.getElementById('name').value.trim();
-    const attend=form.querySelector('input[name=attend]:checked');
-    const fName=document.getElementById('f-name'), fAt=document.getElementById('f-attend');
-    fName.classList.toggle('error',!name);
-    fAt.classList.toggle('error',!attend);
-    if(!name||!attend){
-      const bad=!name?fName:fAt; bad.scrollIntoView({behavior:'smooth',block:'center'});
-      return;
+    if(rsvpStatus){
+      rsvpStatus.hidden=false;
+      rsvpStatus.textContent='RSVP opens soon';
+      rsvpStatus.scrollIntoView({behavior:'smooth',block:'center'});
     }
-    const guests=document.getElementById('guests').value;
-    const msg=document.getElementById('message').value.trim();
-    const who=name.split(' ')[0];
-    const line=attend.value==='Joyfully accepts'
-      ? `We're so glad, ${who}. ${guests} ${guests==='1'?'guest':'guests'} will be joining us to celebrate Matthias.`
-      : `Thank you for letting us know, ${who}. We'll miss you and hold you in our prayers.`;
-    const submitBtn=form.querySelector('button[type=submit]');
-    rsvpSending=true;
-    if(submitBtn) submitBtn.disabled=true;
-    if(rsvpStatus){ rsvpStatus.hidden=true; rsvpStatus.textContent=''; }
-    fetch('/api/rsvp',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({name:name,attend:attend.value,guests:Number(guests),message:msg})
-    }).then(async res=>{
-      const data=await res.json().catch(()=>({}));
-      if(!res.ok) throw new Error(data.error||'Could not save your reply. Please try again.');
-      document.getElementById('thanksText').textContent=line+(msg?' Your message has been noted.':'');
-      form.style.display='none';
-      const t=document.getElementById('thanks'); t.classList.add('show');
-      t.scrollIntoView({behavior:'smooth',block:'center'});
-    }).catch(err=>{
-      rsvpSending=false;
-      if(submitBtn) submitBtn.disabled=false;
-      if(rsvpStatus){
-        rsvpStatus.hidden=false;
-        rsvpStatus.textContent=err.message||'Could not save your reply. Please try again.';
-      }
-    });
   });
-  ['name'].forEach(id=>document.getElementById(id).addEventListener('input',()=>document.getElementById('f-name').classList.remove('error')));
-  form.querySelectorAll('input[name=attend]').forEach(r=>r.addEventListener('change',()=>document.getElementById('f-attend').classList.remove('error')));
 
   /* fade-in on scroll */
   (function(){
