@@ -2,4 +2,4 @@
 
 Single-page invitation for Matthias's baptism, with RSVP replies stored for the family.
 
-The invitation is the home page. Replies are listed on a private results path that is not linked from the invitation.
+The invitation is the home page. The guest list is password-protected and is not linked from the invitation.
