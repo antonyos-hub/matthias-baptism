@@ -1,5 +1,5 @@
 import { sql } from "@/src/lib/db";
-import { MAX_REPLIES, validateRsvp } from "@/src/lib/rsvp";
+import { MAX_REPLIES, rsvpClosed, validateRsvp } from "@/src/lib/rsvp";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -31,6 +31,10 @@ export async function POST(request: Request) {
     return Response.json({ error: "That reply is too long." }, { status: 413 });
   }
 
+  if (rsvpClosed()) {
+    return Response.json({ error: "RSVPs closed on February 28, 2027. Please contact the family directly." }, { status: 403 });
+  }
+
   let body: unknown;
   try {
     body = await request.json();
@@ -54,8 +58,8 @@ export async function POST(request: Request) {
   }
 
   await sql(
-    "insert into rsvps (full_name, attend, guests, message) values ($1, $2, $3, $4)",
-    [parsed.value.fullName, parsed.value.attend, parsed.value.guests, parsed.value.message],
+    "insert into rsvps (full_name, attend, adults, kids, message) values ($1, $2, $3, $4, $5)",
+    [parsed.value.fullName, parsed.value.attend, parsed.value.adults, parsed.value.kids, parsed.value.message],
   );
 
   return Response.json({ ok: true }, { headers: { "cache-control": "no-store" } });
