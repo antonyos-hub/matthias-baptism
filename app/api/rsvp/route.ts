@@ -7,14 +7,41 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const MAX_BODY = 4000;
-const DAILY_CAP = 40;
+const DAILY_CEILING = 200;
+const PER_VISITOR_DAILY = 6;
+const PER_NAME_DAILY = 3;
 
 async function readBody(request: Request): Promise<string | null> {
-  const length = Number(request.headers.get("content-length") ?? "0");
-  if (Number.isFinite(length) && length > MAX_BODY) return null;
-  const text = await request.text();
-  if (text.length > MAX_BODY) return null;
-  return text;
+  const declared = Number(request.headers.get("content-length") ?? "");
+  if (Number.isFinite(declared) && declared > MAX_BODY) return null;
+
+  const reader = request.body?.getReader();
+  if (!reader) return "";
+
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_BODY) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+function dayStartSql(): string {
+  return "created_at >= date_trunc('day', now() at time zone 'America/Phoenix') at time zone 'America/Phoenix'";
 }
 
 export async function POST(request: Request) {
@@ -52,16 +79,29 @@ export async function POST(request: Request) {
   }
 
   const countRows = await sql<{ n: string | number }>("select count(*)::int as n from rsvps");
-  const count = Number(countRows[0]?.n ?? 0);
-  if (count >= MAX_REPLIES) {
+  if (Number(countRows[0]?.n ?? 0) >= MAX_REPLIES) {
     return Response.json({ error: "RSVPs are closed. Please contact the family directly." }, { status: 403 });
   }
 
-  const dayRows = await sql<{ n: string | number }>(
-    "select count(*)::int as n from rsvps where created_at >= date_trunc('day', now() at time zone 'America/Phoenix') at time zone 'America/Phoenix'",
-  );
-  if (Number(dayRows[0]?.n ?? 0) >= DAILY_CAP) {
+  const dayRows = await sql<{ n: string | number }>(`select count(*)::int as n from rsvps where ${dayStartSql()}`);
+  if (Number(dayRows[0]?.n ?? 0) >= DAILY_CEILING) {
     return Response.json({ error: "Please try again tomorrow, or contact the family directly." }, { status: 429 });
+  }
+
+  const visitorRows = await sql<{ n: string | number }>(
+    `select count(*)::int as n from rsvps where client_key = $1 and ${dayStartSql()}`,
+    [ip],
+  );
+  if (Number(visitorRows[0]?.n ?? 0) >= PER_VISITOR_DAILY) {
+    return Response.json({ error: "Please wait and try again later." }, { status: 429 });
+  }
+
+  const nameRows = await sql<{ n: string | number }>(
+    `select count(*)::int as n from rsvps where lower(full_name) = lower($1) and ${dayStartSql()}`,
+    [parsed.value.fullName],
+  );
+  if (Number(nameRows[0]?.n ?? 0) >= PER_NAME_DAILY) {
+    return Response.json({ error: "Please wait and try again later." }, { status: 429 });
   }
 
   const duplicate = await sql<{ id: string | number }>(
@@ -76,8 +116,8 @@ export async function POST(request: Request) {
   }
 
   await sql(
-    "insert into rsvps (full_name, attend, adults, kids, message) values ($1, $2, $3, $4, $5)",
-    [parsed.value.fullName, parsed.value.attend, parsed.value.adults, parsed.value.kids, parsed.value.message],
+    "insert into rsvps (full_name, attend, adults, kids, message, client_key) values ($1, $2, $3, $4, $5, $6)",
+    [parsed.value.fullName, parsed.value.attend, parsed.value.adults, parsed.value.kids, parsed.value.message, ip],
   );
 
   return Response.json({ ok: true }, { headers: { "cache-control": "no-store" } });
