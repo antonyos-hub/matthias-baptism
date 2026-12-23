@@ -1,15 +1,34 @@
-import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { sql } from "./db";
 
 const COOKIE = "guest_list_session";
-const SALT = Buffer.from("cf32e70eefed1215c9bd1bf22420376c", "hex");
-const HASH = Buffer.from("7daa83121c40c7e4930b57c9be48151ee2903a7b231a8b89879eb5d95a821083", "hex");
-const MAX_AGE_SEC = 60 * 60 * 12;
+const MAX_AGE_SEC = 60 * 60 * 2;
+const LOCAL_PASSWORD_FILE = "/cursor/stores/self/rsvp-password.txt";
 
-export function passwordMatches(password: string): boolean {
+async function expectedPassword(): Promise<string> {
+  const fromEnv = process.env.BAPTISM_GUEST_LIST?.trim() ?? "";
+  if (fromEnv) return fromEnv;
+  const published = (process.env.CURSOR_APP_ID?.trim() ?? "") !== "";
+  if (published) return "";
+  try {
+    return (await readFile(LOCAL_PASSWORD_FILE, "utf8")).trim();
+  } catch {
+    return "";
+  }
+}
+
+export async function passwordMatches(password: string): Promise<boolean> {
   if (!password || password.length > 200) return false;
-  const digest = scryptSync(password, SALT, 32, { N: 16384, r: 8, p: 1 });
-  return digest.length === HASH.length && timingSafeEqual(digest, HASH);
+  const expected = await expectedPassword();
+  if (!expected) return false;
+  const a = Buffer.from(password);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) {
+    timingSafeEqual(Buffer.alloc(32), Buffer.alloc(32));
+    return false;
+  }
+  return timingSafeEqual(a, b);
 }
 
 async function sessionSecret(): Promise<string> {
@@ -31,7 +50,8 @@ function sign(secret: string, payload: string): string {
 export async function makeSessionCookie(): Promise<string> {
   const secret = await sessionSecret();
   const expires = Math.floor(Date.now() / 1000) + MAX_AGE_SEC;
-  const payload = `ok.${expires}`;
+  const nonce = randomBytes(16).toString("hex");
+  const payload = `ok.${expires}.${nonce}`;
   const token = `${payload}.${sign(secret, payload)}`;
   const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
   return `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${MAX_AGE_SEC}${secure}`;
@@ -54,19 +74,39 @@ function readCookie(request: Request): string {
 export async function hasGuestSession(request: Request): Promise<boolean> {
   const token = readCookie(request);
   const parts = token.split(".");
-  if (parts.length !== 3 || parts[0] !== "ok") return false;
+  if (parts.length !== 4 || parts[0] !== "ok") return false;
   const expires = Number(parts[1]);
   if (!Number.isFinite(expires) || expires < Math.floor(Date.now() / 1000)) return false;
   const secret = await sessionSecret();
-  const expected = sign(secret, `ok.${parts[1]}`);
-  const a = Buffer.from(parts[2]);
+  const expected = sign(secret, `ok.${parts[1]}.${parts[2]}`);
+  const a = Buffer.from(parts[3]);
   const b = Buffer.from(expected);
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-export function sameOriginWrite(request: Request): boolean {
+const ALLOWED_ORIGINS = new Set([
+  "https://baptism-invitation.apps.grok.bot",
+  "http://127.0.0.1:3000",
+  "http://localhost:3000",
+]);
+
+function originOf(value: string | null): string {
+  if (!value) return "";
+  try {
+    return new URL(value).origin;
+  } catch {
+    return "";
+  }
+}
+
+export function guestListWriteAllowed(request: Request): boolean {
   const site = request.headers.get("sec-fetch-site");
-  if (site) return site === "same-origin" || site === "none";
+  if (site && site !== "same-origin" && site !== "none") return false;
+
   const origin = request.headers.get("origin");
-  return Boolean(origin);
+  const referer = request.headers.get("referer");
+  if (!origin && !referer) return false;
+
+  if (origin) return ALLOWED_ORIGINS.has(origin);
+  return ALLOWED_ORIGINS.has(originOf(referer));
 }

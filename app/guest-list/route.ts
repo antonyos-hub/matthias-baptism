@@ -1,36 +1,17 @@
+import { trustedClientIp } from "@/src/lib/client-ip";
 import {
   clearSessionCookie,
+  guestListWriteAllowed,
   hasGuestSession,
   makeSessionCookie,
   passwordMatches,
-  sameOriginWrite,
 } from "@/src/lib/guest-auth";
 import { sql } from "@/src/lib/db";
+import { tooMany } from "@/src/lib/rate-limit";
 import { ATTEND_NO, ATTEND_YES, escapeHtml, type RsvpRow } from "@/src/lib/rsvp";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-
-const attempts = new Map<string, number[]>();
-
-function clientKey(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for") ?? "";
-  const ip = forwarded.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
-  return ip.slice(0, 80);
-}
-
-function tooMany(key: string): boolean {
-  const now = Date.now();
-  const windowMs = 15 * 60 * 1000;
-  const stamps = (attempts.get(key) ?? []).filter((t) => now - t < windowMs);
-  if (stamps.length >= 8) {
-    attempts.set(key, stamps);
-    return true;
-  }
-  stamps.push(now);
-  attempts.set(key, stamps);
-  return false;
-}
 
 function page(body: string, status = 200, extra: HeadersInit = {}): Response {
   return new Response(body, {
@@ -175,18 +156,18 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!sameOriginWrite(request)) {
+  if (!guestListWriteAllowed(request)) {
     return page(loginPage("Please open this page directly and try again."), 403);
   }
   const form = await request.formData();
   const action = String(form.get("action") ?? "");
 
   if (action === "login") {
-    if (tooMany(clientKey(request))) {
+    if (await tooMany("guest-login", trustedClientIp(request), 8, 15 * 60 * 1000)) {
       return page(loginPage("Please wait a few minutes and try again."), 429);
     }
     const password = String(form.get("password") ?? "");
-    if (!passwordMatches(password)) {
+    if (!(await passwordMatches(password))) {
       return page(loginPage("That password did not match."), 401);
     }
     return new Response(null, {

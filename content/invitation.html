@@ -355,6 +355,7 @@
   .countdown-grid span{display:block;margin-top:6px;font-family:var(--label);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--dusty-deep)}
   .action-row{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:8px}
   .btn-small{min-width:0;margin-top:0;padding:11px 14px;font-size:11px;letter-spacing:.14em}
+  .hp{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}
   html,body{max-width:100%;overflow-x:hidden}
   .phone,#cover{overflow-x:hidden}
   .mute-toggle{position:fixed;top:10px;left:10px;z-index:30;border:1px solid var(--silver);background:rgba(255,255,255,.94);color:var(--navy);font-family:var(--label);font-size:11px;letter-spacing:.14em;text-transform:uppercase;border-radius:999px;padding:8px 12px;box-shadow:0 8px 18px -12px rgba(31,47,74,.5)}
@@ -511,6 +512,7 @@
       <p class="by">The favor of a reply is requested by Sunday, February 28, 2027</p>
      </div>
      <form class="rsvp" id="rsvpForm" novalidate>
+      <div class="hp" aria-hidden="true"><label for="website">Website</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
       <div class="field" id="f-name">
        <label for="name">Full name</label> <input type="text" id="name" name="name" autocomplete="name" placeholder="Your full name">
        <div class="err">Please let us know your name.</div>
@@ -730,7 +732,7 @@
     fetch('/api/rsvp',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({name:name,attend:attend.value,adults:adults,kids:kids,message:msg})
+      body:JSON.stringify({name:name,attend:attend.value,adults:adults,kids:kids,message:msg,website:(document.getElementById('website')||{}).value||''})
     }).then(async res=>{
       const data=await res.json().catch(()=>({}));
       if(!res.ok) throw new Error(data.error||'Could not save your reply. Please try again.');
