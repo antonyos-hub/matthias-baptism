@@ -155,6 +155,15 @@
     clip-path:polygon(0 100%,35% 30%,60% 70%,75% 45%,100% 100%)}
   .photo-frame .ph-label{font-family:var(--script);font-size:54px;color:var(--navy);line-height:1}
   .photo-frame .ph-note{font-size:15px;font-style:italic}
+  .photo-frame{overflow:hidden;padding:0}
+  .photo-frame img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 16%}
+  .photo-gallery{display:flex;justify-content:center;align-items:flex-start;gap:14px;padding:8px 0 4px}
+  .photo-gallery .polaroid{width:132px;margin:0;padding:8px 8px 40px}
+  .photo-gallery .polaroid figcaption{font-size:22px;bottom:8px}
+  .photo-gallery .polaroid:nth-child(2){transform:rotate(3.5deg);margin-top:10px}
+  .photo-gallery .polaroid img{object-position:center 22%}
+  .photo-gallery .polaroid:nth-child(2) img{object-position:68% 32%}
+  .polaroid img.basket{object-fit:cover;object-position:82% 30%}
   .mini-cross{width:46px;height:46px;margin:0 auto}
   .invite-foot{font-size:18px;font-style:italic;color:var(--navy-soft);margin-top:14px}
 
@@ -188,7 +197,7 @@
     box-shadow:0 14px 24px -14px rgba(31,47,74,.55), 0 0 0 1px rgba(192,198,204,.7);
     position:relative;
   }
-  .polaroid img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;background:#dfe7ef}
+  .polaroid img{display:block;width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;object-position:center 28%;background:#dfe7ef}
   .polaroid figcaption{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-family:var(--script);font-size:26px;color:var(--navy);line-height:1}
   .polaroid::before{content:"";position:absolute;top:-10px;left:50%;width:70px;height:20px;margin-left:-35px;
     background:linear-gradient(180deg,rgba(192,198,204,.85),rgba(228,232,236,.85));transform:rotate(3deg);
@@ -346,7 +355,6 @@
 #invite .card{overflow:visible}</style>
   <style>
   .ro{mix-blend-mode:multiply;opacity:.78;filter:drop-shadow(0 8px 10px rgba(31,47,74,.16)) saturate(.92)}
-  .photo-soon{margin:8px 0 0;font-size:14px;font-style:italic;color:var(--navy-soft);transform:rotate(4deg)}
   .countdown{margin:22px auto 0;max-width:320px}
   .countdown-label{font-family:var(--label);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--dusty-deep)}
   .countdown-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
@@ -423,10 +431,22 @@
          <div><strong id="cd-mins">—</strong><span>Minutes</span></div>
         </div>
        </div>
-      <div class="photo-frame" role="img" aria-label="Photo of Matthias">
-       <div class="ph-label">Matthias</div>
+      <div class="photo-frame">
+       <img src="/photos/matthias-smile.jpg" alt="Matthias" width="315" height="393">
       </div>
       <div class="mini-cross" data-deco="cross-silver"></div>
+     </div>
+    </section>
+    <section id="photos" aria-label="Photos of Matthias">
+     <div class="photo-gallery">
+      <figure class="polaroid">
+       <img src="/photos/matthias-pinstripe.jpg" alt="Matthias" width="315" height="393" loading="lazy">
+       <figcaption>Matthias</figcaption>
+      </figure>
+      <figure class="polaroid">
+       <img src="/photos/matthias-looking-up.jpg" alt="Matthias" width="393" height="315" loading="lazy">
+       <figcaption>Matthias</figcaption>
+      </figure>
      </div>
     </section>
     <!-- 3. Celebration details -->
@@ -461,9 +481,8 @@
           </div>
          </dl>
          <figure class="polaroid">
-          <img src="https://massfinderapp.com/wp-content/uploads/2024/02/mar-abraham-chaldean-catholic-church-scottsdale-arizona.jpg" alt="Mar Abraham Chaldean Catholic Church, Scottsdale" loading="lazy">
-          <figcaption>Mar Abraham</figcaption>
-           <p class="photo-soon">Baby photo to be added later</p>
+          <img class="basket" src="/photos/matthias-basket.jpg" alt="Matthias" width="315" height="393" loading="lazy">
+          <figcaption>Matthias</figcaption>
          </figure>
         </div>
         <div class="btn-wrap action-row">
